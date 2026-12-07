@@ -37,8 +37,8 @@ flowchart TD
 | 노드 | 입력에서 최종 상태까지 |
 | --- | --- |
 | process_audio | WAV 등의 파일 바이트를 MIME 타입과 함께 Gemini에 직접 전달한다. Pydantic으로 전사문, 이름, 언급한 이메일, 용건, 기한, 제목, 본문을 추출한다. 기한을 언급하지 않으면 null이다. |
-| sync_contacts | PostgreSQL의 이름 키로 조회·갱신한다. 주소를 언급하면 등록 또는 변경하고, 생략하면 기존 주소를 쓴다. 처음 등장한 이름에 주소가 없으면 이름 해시 기반의 재현 가능한 example.com 예시 주소를 등록한다. 동명이인은 구분하지 않는다. |
-| critique_draft | 격식, 요청의 명확성, 기한 정확성을 각 1~5점으로 평가한다. 세 항목의 최저점을 라우팅 점수로 사용하고 항목별 점수와 피드백을 저장한다. |
+| sync_contacts | PostgreSQL contacts 테이블에서 이름 키로 조회·갱신한다. 주소를 언급하면 등록 또는 변경하고, 생략하면 기존 주소를 쓴다. 처음 등장한 이름에 주소가 없으면 이름 해시 기반의 재현 가능한 example.com 예시 주소를 등록한다. 동명이인은 구분하지 않는다. 갱신 후 전체 주소록을 contacts_db에 담는다. |
+| critique_draft | 공손한 어조(격식), 요청의 명확성·간결성, 마감 기한 명시·정확성을 각 1~5점으로 평가한다. 세 항목의 최저점을 라우팅 점수로 사용하고 항목별 점수와 피드백을 저장한다. |
 | refine_draft | 원문과 피드백을 바탕으로 제목과 본문을 다시 작성하고 iteration_count를 1 올린다. 원문에 없는 기한을 추가하지 않도록 지시한다. |
 | send_email | quality_score가 4 이상이거나 보완이 두 번 끝나면 수신 주소·제목·본문을 콘솔에 기록한다. 종료 사유는 각각 quality_passed 또는 revision_limit이다. |
 
@@ -56,7 +56,7 @@ $result | Select-Object recipient_name, recipient_email, deadline, subject, body
 Invoke-RestMethod "http://127.0.0.1:8000/v1/voice-mail/mail-demo-01/history" | ConvertTo-Json -Depth 12
 ```
 
-FastAPI lifespan이 AsyncPostgresSaver.setup()을 호출해 체크포인트 테이블을 준비한다. graph.ainvoke()가 사용한 thread_id로 재시작 후에도 이력을 조회한다. 스냅샷의 contacts_db는 해당 메일에 연결된 주소록 항목이고, 전체 주소록은 PostgreSQL contacts 테이블에 누적된다. 동일 ID와 동일 파일로 완료 요청을 반복하면 기존 결과를 반환한다. 같은 ID로 다른 파일을 제출하거나 같은 ID가 실행 중이면 409, 없는 이력은 404, 잘못된 파일 경로는 422다.
+FastAPI lifespan이 AsyncPostgresSaver.setup()을 호출해 체크포인트 테이블을 준비한다. graph.ainvoke()가 사용한 thread_id로 재시작 후에도 이력을 조회한다. 주소록은 PostgreSQL contacts 테이블에 누적되며, 스냅샷의 contacts_db에는 해당 실행 시점에 갱신된 전체 주소록이 담긴다. 동일 ID와 동일 파일로 완료 요청을 반복하면 기존 결과를 반환한다. 같은 ID로 다른 파일을 제출하거나 같은 ID가 실행 중이면 409, 없는 이력은 404, 잘못된 파일 경로는 422다.
 
 ## 검증
 
