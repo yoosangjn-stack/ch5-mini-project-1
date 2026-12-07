@@ -74,8 +74,11 @@ def build_graph(model, pool, saver, audio_root):
                     email = COALESCE(%s::text, contacts.email)
                 RETURNING display_name, email
             """, (key, name, explicit or f"contact-{suffix}@example.com", explicit))
-            display_name, email = await row.fetchone()
-        return {"recipient_email": email, "contacts_db": {display_name: email}}
+            _, email = await row.fetchone()
+            # 갱신된 전체 주소록을 상태에 남겨 이력 조회에서 확인할 수 있게 한다.
+            rows = await conn.execute("SELECT display_name, email FROM contacts ORDER BY display_name")
+            contacts = {display: addr for display, addr in await rows.fetchall()}
+        return {"recipient_email": email, "contacts_db": contacts}
 
     async def critique_draft(state):
         review = await model.critique(draft_context(state))
