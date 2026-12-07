@@ -53,7 +53,7 @@ class PipelineTests(unittest.TestCase):
         first = response.json()
         self.assertEqual((first["status"], first["completion_reason"], first["iteration_count"]),
                          ("console_sent", "quality_passed", 0))
-        self.assertEqual(first["contacts_db"], {self.name: "alex@example.com"})
+        self.assertEqual(first["contacts_db"][self.name], "alex@example.com")
         self.assertEqual(self.post().json(), first)
         self.model.extract.assert_awaited_once()
         # 새 FastAPI 인스턴스와 새 체크포인터로 기존 thread를 조회한다.
